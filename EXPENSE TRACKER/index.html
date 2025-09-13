@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FinSet — Finance Dashboard</title>
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --brand:#7c5cff; /* primary violet */
+      --brand-weak:#efeaff;
+      --fg:#0f172a;
+      --muted:#64748b;
+      --ring:0 0 0 3px rgba(124,92,255,.35);
+    }
+    html,body{font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji"; background: #f7f7fb;}
+    .card{background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+    .btn{display:inline-flex;align-items:center;gap:.5rem;background:var(--brand);color:#fff;padding:.6rem .9rem;border-radius:14px;font-weight:600}
+    .btn:hover{filter:brightness(.96)}
+    .btn:focus{outline:none;box-shadow:var(--ring)}
+    .pill{background:#f5f5ff;color:#4f46e5;border-radius:999px;padding:.35rem .65rem;font-weight:600;font-size:.8rem}
+    .sidebar-link{display:flex;align-items:center;gap:.8rem;padding:.65rem .9rem;border-radius:12px;color:#0f172a}
+    .sidebar-link.active{background:var(--brand);color:#fff}
+    .kpi{display:flex;flex-direction:column;gap:.3rem}
+    .kpi .value{font-size:1.65rem;font-weight:800;letter-spacing:-.02em}
+    .kpi .delta.up{color:#16a34a}
+    .kpi .delta.down{color:#dc2626}
+    .table th,.table td{padding:12px 14px}
+    .table thead th{color:#475569;font-weight:600;background:#fafafe}
+    .chip{padding:.25rem .55rem;border-radius:999px;font-weight:600;font-size:.75rem}
+    .chip.income{background:#e8fff2;color:#15803d}
+    .chip.expense{background:#fff0f0;color:#b91c1c}
+    .progress{height:10px;border-radius:999px;background:#f1f5f9;overflow:hidden}
+    .progress > span{display:block;height:100%;background:var(--brand)}
+    dialog::backdrop{background:rgba(15,23,42,.4)}
+    dialog{border:none;border-radius:20px;padding:0;overflow:hidden}
+    .input{border:1px solid #e5e7eb;border-radius:12px;padding:.55rem .8rem}
+    .input:focus{outline:none;box-shadow:var(--ring);border-color:#c7baff}
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- ===== Layout ===== -->
+  <div class="grid grid-cols-12 gap-6 max-w-[1300px] mx-auto px-4 py-6">
+
+    <!-- Sidebar -->
+    <aside class="col-span-12 lg:col-span-2">
+      <div class="card p-4 sticky top-6">
+        <div class="flex items-center gap-3 p-2 mb-4">
+          <div class="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-black" style="background:var(--brand)">F</div>
+          <div class="font-extrabold text-lg">FinSet</div>
+        </div>
+
+        <nav class="flex flex-col gap-1">
+          <a class="sidebar-link active" href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 12l9-9 9 9" stroke="currentColor" stroke-width="1.8"/><path d="M9 21V9h6v12" stroke="currentColor" stroke-width="1.8"/></svg>Dashboard</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Transactions</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Wallet</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Goals</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Budget</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Analytics</a>
+          <a class="sidebar-link" href="#"><span class="w-4 h-4 rounded-full bg-gray-300"></span>Settings</a>
+        </nav>
+
+        <div class="mt-8 p-3 rounded-xl flex items-center gap-3" style="background:var(--brand-weak)">
+          <div class="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold" style="background:var(--brand)">?</div>
+          <div>
+            <div class="font-semibold">Help Center</div>
+            <div class="text-sm text-slate-500">We’re here 24×7</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="mt-4 w-full btn justify-center">Log out</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="col-span-12 lg:col-span-10 flex flex-col gap-6">
+
+      <!-- Header -->
+      <div class="flex flex-wrap items-center gap-3 justify-between">
+        <div>
+          <div class="text-2xl font-extrabold">Welcome back, Surya!</div>
+          <div class="text-slate-500">It is the best time to manage your finances.</div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 card px-3 py-2">
+            <input id="searchInput" class="input" placeholder="Search transactions…" />
+          </div>
+          <button id="addTxnBtn" class="btn">+ Add new</button>
+          <div class="flex items-center gap-2 card px-3 py-2">
+            <div class="w-8 h-8 rounded-full bg-gray-200"></div>
+            <div class="text-sm">
+              <div class="font-semibold">Adaline Lively</div>
+              <div class="text-slate-500">adaline@email.com</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="card px-4 py-2 flex items-center gap-2">
+          <span class="text-slate-500">Period</span>
+          <select id="periodSelect" class="input">
+            <option value="this-month">This month</option>
+            <option value="last-month">Last month</option>
+            <option value="this-year">This year</option>
+            <option value="all">All time</option>
+            <option value="custom">Custom…</option>
+          </select>
+          <input id="fromDate" type="date" class="input hidden">
+          <input id="toDate" type="date" class="input hidden">
+        </div>
+        <div class="card px-4 py-2 flex items-center gap-2">
+          <span class="text-slate-500">Account</span>
+          <select id="accountSelect" class="input">
+            <option value="all">All accounts</option>
+            <option>SBI</option>
+            <option>HDFC</option>
+            <option>Cash</option>
+            <option>Card</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <section class="grid md:grid-cols-4 gap-4">
+        <div class="card p-5 kpi"><div class="text-slate-500">Total balance</div><div id="kpiBalance" class="value">$0.00</div><div id="deltaBalance" class="delta up text-sm">—</div></div>
+        <div class="card p-5 kpi"><div class="text-slate-500">Income</div><div id="kpiIncome" class="value">$0.00</div><div class="text-green-600 text-sm">vs last month</div></div>
+        <div class="card p-5 kpi"><div class="text-slate-500">Expense</div><div id="kpiExpense" class="value">$0.00</div><div class="text-red-600 text-sm">vs last month</div></div>
+        <div class="card p-5 kpi"><div class="text-slate-500">Total savings</div><div id="kpiSavings" class="value">$0.00</div><div class="text-green-600 text-sm">vs last month</div></div>
+      </section>
+
+      <!-- Charts row -->
+      <section class="grid lg:grid-cols-3 gap-4">
+        <!-- Money flow -->
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <div class="font-semibold text-slate-700">Money flow</div>
+            <div class="flex items-center gap-2">
+              <span class="pill">Income</span>
+              <span class="pill" style="background:#f7f4ff;color:#7c3aed">Expense</span>
+            </div>
+          </div>
+          <canvas id="flowChart" height="120"></canvas>
+        </div>
+
+        <!-- Budget donut -->
+        <div class="card p-5">
+          <div class="flex items-center justify-between">
+            <div class="font-semibold text-slate-700">Budget</div>
+            <button id="manageBudgetBtn" class="pill">Manage</button>
+          </div>
+          <div class="mt-4">
+            <canvas id="budgetChart" height="180"></canvas>
+          </div>
+          <ul id="budgetLegend" class="mt-4 space-y-2 text-sm"></ul>
+          <div class="mt-4 text-slate-600">
+            <div>Total for period: <span id="budgetTotal" class="font-semibold">$0.00</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent transactions & Goals -->
+      <section class="grid lg:grid-cols-3 gap-4">
+        <!-- Recent transactions -->
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div class="font-semibold text-slate-700">Recent transactions</div>
+            <div class="flex items-center gap-2">
+              <select id="txnSort" class="input">
+                <option value="date-desc">Newest</option>
+                <option value="date-asc">Oldest</option>
+                <option value="amount-desc">Amount high→low</option>
+                <option value="amount-asc">Amount low→high</option>
+              </select>
+              <button id="exportBtn" class="pill">Export CSV</button>
+            </div>
+          </div>
+          <div class="overflow-auto">
+            <table class="table w-full">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Amount</th>
+                  <th>Account</th>
+                  <th>Category</th>
+                  <th>Note</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="txnTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Saving goals -->
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-2">
+            <div class="font-semibold text-slate-700">Saving goals</div>
+            <button id="addGoalBtn" class="pill">+ Add goal</button>
+          </div>
+          <div id="goalsWrap" class="space-y-4"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== Transaction Modal ===== -->
+  <dialog id="txnDialog">
+    <form method="dialog" class="card p-6 w-[560px] max-w-[95vw]">
+      <div class="flex items-center justify-between mb-4">
+        <div class="text-xl font-extrabold">Transaction</div>
+        <button value="close" class="pill">Close</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2">
+          <label class="text-sm text-slate-500">Type</label>
+          <div class="flex gap-2 mt-1">
+            <button type="button" data-type="income" class="typeBtn pill">Income</button>
+            <button type="button" data-type="expense" class="typeBtn pill">Expense</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-sm text-slate-500">Date</label>
+          <input id="fDate" type="date" class="input w-full">
+        </div>
+        <div>
+          <label class="text-sm text-slate-500">Amount</label>
+          <input id="fAmount" type="number" step="0.01" class="input w-full" placeholder="0.00">
+        </div>
+        <div>
+          <label class="text-sm text-slate-500">Account</label>
+          <select id="fAccount" class="input w-full">
+            <option>SBI</option>
+            <option>HDFC</option>
+            <option>Cash</option>
+            <option>Card</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-sm text-slate-500">Category</label>
+          <select id="fCategory" class="input w-full">
+            <option>Salary</option>
+            <option>Investments</option>
+            <option>Food & Groceries</option>
+            <option>Cafe & Restaurants</option>
+            <option>Shopping</option>
+            <option>Health & Beauty</option>
+            <option>Traveling</option>
+            <option>Bills</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="col-span-2">
+          <label class="text-sm text-slate-500">Note</label>
+          <input id="fNote" class="input w-full" placeholder="Description…">
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between">
+        <button id="deleteTxnBtn" type="button" class="chip expense hidden">Delete</button>
+        <div class="flex gap-2">
+          <button id="saveTxnBtn" type="button" class="btn">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Budget Modal ===== -->
+  <dialog id="budgetDialog">
+    <form method="dialog" class="card p-6 w-[520px] max-w-[95vw]">
+      <div class="flex items-center justify-between mb-4">
+        <div class="text-xl font-extrabold">Monthly Budget</div>
+        <button value="close" class="pill">Close</button>
+      </div>
+      <div id="budgetForm" class="space-y-3"></div>
+      <div class="mt-4 text-right">
+        <button id="saveBudgetBtn" type="button" class="btn">Save Budget</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Goal Modal ===== -->
+  <dialog id="goalDialog">
+    <form method="dialog" class="card p-6 w-[520px] max-w-[95vw]">
+      <div class="flex items-center justify-between mb-4">
+        <div class="text-xl font-extrabold">Saving Goal</div>
+        <button value="close" class="pill">Close</button>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2">
+          <label class="text-sm text-slate-500">Goal name</label>
+          <input id="gName" class="input w-full" placeholder="e.g. MacBook Pro">
+        </div>
+        <div>
+          <label class="text-sm text-slate-500">Target amount</label>
+          <input id="gTarget" type="number" step="0.01" class="input w-full" placeholder="1650">
+        </div>
+        <div>
+          <label class="text-sm text-slate-500">Saved so far</label>
+          <input id="gSaved" type="number" step="0.01" class="input w-full" placeholder="250">
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end">
+        <button id="saveGoalBtn" type="button" class="btn">Save Goal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+  // ---------- Utilities ----------
+  const $ = sel => document.querySelector(sel);
+  const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+  const currency = (n) => {
+    const num = Number(n||0);
+    return (num<0?'-':'') + '$' + Math.abs(num).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+  };
+
+  const today = () => new Date().toISOString().slice(0,10);
+
+  // ---------- Storage ----------
+  const store = {
+    get(key, fallback){ try{ return JSON.parse(localStorage.getItem(key)) ?? fallback; }catch{ return fallback; } },
+    set(key, value){ localStorage.setItem(key, JSON.stringify(value)); }
+  };
+
+  // Seed demo data once
+  if(!localStorage.getItem('seeded-v1')){
+    const now = new Date();
+    const m = now.getMonth();
+    const y = now.getFullYear();
+    const sample = [
+      {id:crypto.randomUUID(), type:'income', amount:8500, account:'SBI', category:'Salary', note:'July salary', date:new Date(y,m,2).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-120, account:'Card', category:'Subscription', note:'YouTube Premium', date:new Date(y,m,3).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-150, account:'Card', category:'Shopping', note:'Reserved', date:new Date(y,m,4).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-80, account:'Card', category:'Cafe & Restaurants', note:'Yaposhka', date:new Date(y,m,5).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'income', amount:400, account:'HDFC', category:'Investments', note:'Dividends', date:new Date(y,m,7).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-60, account:'Cash', category:'Food & Groceries', note:'Groceries', date:new Date(y,m,9).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-220, account:'Card', category:'Traveling', note:'Cab + Bus', date:new Date(y,m,10).toISOString().slice(0,10)},
+      {id:crypto.randomUUID(), type:'expense', amount:-75, account:'Card', category:'Health & Beauty', note:'Salon', date:new Date(y,m,12).toISOString().slice(0,10)}
+    ];
+    store.set('txns', sample);
+    store.set('budget', {
+      'Cafe & Restaurants': 400,
+      'Entertainment': 300,
+      'Investments': 500,
+      'Food & Groceries': 600,
+      'Health & Beauty': 250,
+      'Traveling': 700,
+      'Shopping': 500,
+      'Bills': 800,
+      'Other': 300
+    });
+    store.set('goals', [
+      {id:crypto.randomUUID(), name:'MacBook Pro', target:1650, saved:650},
+      {id:crypto.randomUUID(), name:'New car', target:60000, saved:25200},
+      {id:crypto.randomUUID(), name:'New house', target:150000, saved:4600}
+    ]);
+    localStorage.setItem('seeded-v1', '1');
+  }
+
+  // Global state
+  let txns = store.get('txns', []);
+  let budget = store.get('budget', {});
+  let goals = store.get('goals', []);
+
+  // ---------- Filters ----------
+  const periodSelect = $('#periodSelect');
+  const fromDate = $('#fromDate');
+  const toDate = $('#toDate');
+  const accountSelect = $('#accountSelect');
+  const searchInput = $('#searchInput');
+
+  periodSelect.addEventListener('change', () => {
+    const v = periodSelect.value;
+    const showCustom = v === 'custom';
+    fromDate.classList.toggle('hidden', !showCustom);
+    toDate.classList.toggle('hidden', !showCustom);
+    if(showCustom){
+      fromDate.value = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0,10);
+      toDate.value = today();
+    }
+    renderAll();
+  });
+  [fromDate, toDate, accountSelect, searchInput].forEach(el => el.addEventListener('input', renderAll));
+
+  // ---------- KPI + Charts setup ----------
+  let flowChart, budgetChart;
+
+  function getPeriodRange(){
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    switch(periodSelect.value){
+      case 'this-month': return [new Date(y,m,1), new Date(y,m+1,0)];
+      case 'last-month': return [new Date(y,m-1,1), new Date(y,m,0)];
+      case 'this-year':  return [new Date(y,0,1), new Date(y,11,31)];
+      case 'all':        return [new Date(1970,0,1), new Date(3000,0,1)];
+      case 'custom':
+        return [fromDate.value ? new Date(fromDate.value) : new Date(1970,0,1),
+                toDate.value ? new Date(toDate.value) : new Date(3000,0,1)];
+      default: return [new Date(y,m,1), new Date(y,m+1,0)];
+    }
+  }
+
+  function filterTxns(){
+    const [start, end] = getPeriodRange();
+    const acc = accountSelect.value;
+    const q = searchInput.value?.toLowerCase() || '';
+    return txns.filter(t => {
+      const d = new Date(t.date);
+      if(d < start || d > end) return false;
+      if(acc !== 'all' && t.account !== acc) return false;
+      const s = `${t.category} ${t.note} ${t.account}`.toLowerCase();
+      if(q && !s.includes(q)) return false;
+      return true;
+    });
+  }
+
+  function sum(arr){ return arr.reduce((a,b)=>a+b,0); }
+
+  function computeKPIs(){
+    const rows = filterTxns();
+    const income = sum(rows.filter(r=>r.type==='income').map(r=>r.amount));
+    const expense = -sum(rows.filter(r=>r.type==='expense').map(r=>r.amount)); // amounts negative
+    const balance = income - expense;
+    // Simple deltas vs last month
+    const now = new Date(); const lastStart = new Date(now.getFullYear(), now.getMonth()-1, 1); const lastEnd = new Date(now.getFullYear(), now.getMonth(),0);
+    const last = txns.filter(t=> {
+      const d = new Date(t.date);
+      return d>=lastStart && d<=lastEnd;
+    });
+    const lastBalance = sum(last.map(t=>t.amount));
+    const delta = balance - lastBalance;
+    return { income, expense, balance, savings: balance, delta };
+  }
+
+  function fmt(val){ return currency(val); }
+
+  function renderKPIs(){
+    const {income, expense, balance, savings, delta} = computeKPIs();
+    $('#kpiIncome').textContent = fmt(income);
+    $('#kpiExpense').textContent = fmt(expense);
+    $('#kpiBalance').textContent = fmt(balance);
+    $('#kpiSavings').textContent = fmt(savings);
+    const d = $('#deltaBalance');
+    d.classList.toggle('up', delta>=0);
+    d.classList.toggle('down', delta<0);
+    d.textContent = (delta>=0?'+':'') + fmt(delta) + ' vs last month';
+  }
+
+  function monthlyBuckets(rows){
+    const map = Array.from({length:12}, (_,i)=>({m:i, income:0, expense:0}));
+    rows.forEach(r=>{
+      const mm = new Date(r.date).getMonth();
+      if(r.type==='income') map[mm].income += r.amount;
+      else map[mm].expense += -r.amount;
+    });
+    return map;
+  }
+
+  function renderFlowChart(){
+    const ctx = $('#flowChart');
+    const rows = filterTxns();
+    const buckets = monthlyBuckets(rows);
+    const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const income = buckets.map(b=>b.income);
+    const expense = buckets.map(b=>b.expense);
+    if(flowChart) flowChart.destroy();
+    flowChart = new Chart(ctx, {
+      type:'bar',
+      data:{
+        labels,
+        datasets:[
+          {label:'Income', data:income},
+          {label:'Expense', data:expense}
+        ]
+      },
+      options:{
+        responsive:true,
+        scales:{ y:{ beginAtZero:true } },
+        plugins:{ legend:{ position:'top' } }
+      }
+    });
+  }
+
+  function renderBudget(){
+    const rows = filterTxns().filter(r=>r.type==='expense');
+    const byCat = {};
+    rows.forEach(r => byCat[r.category] = (byCat[r.category]||0) + (-r.amount));
+    const labels = Object.keys(budget);
+    const target = labels.map(k => budget[k]||0);
+    const spent = labels.map(k => byCat[k]||0);
+    const totalSpent = sum(Object.values(byCat));
+    $('#budgetTotal').textContent = fmt(totalSpent);
+
+    if(budgetChart) budgetChart.destroy();
+    budgetChart = new Chart($('#budgetChart'), {
+      type:'doughnut',
+      data:{
+        labels: labels,
+        datasets: [
+          {label:'Spent', data: spent},
+          {label:'Budget', data: target}
+        ]
+      },
+      options:{
+        cutout:'65%',
+        plugins:{ legend:{ display:false } }
+      }
+    });
+
+    // Legend
+    const ul = $('#budgetLegend');
+    ul.innerHTML = '';
+    labels.forEach((k,i)=>{
+      const pct = target[i] ? Math.min(100, Math.round(spent[i]/target[i]*100)) : 0;
+      const li = document.createElement('li');
+      li.innerHTML = `<div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full" style="background:rgba(124,92,255,${0.25+0.05*i})"></span>
+          <span>${k}</span>
+        </div>
+        <div class="text-slate-600">${fmt(spent[i])} / ${fmt(target[i])} <span class="ml-2 pill">${pct}%</span></div>
+      </div>`;
+      ul.appendChild(li);
+    });
+  }
+
+  function renderTxnTable(){
+    const sort = $('#txnSort').value;
+    const tbody = $('#txnTbody'); tbody.innerHTML='';
+    let rows = filterTxns().slice();
+    rows.sort((a,b)=>{
+      if(sort==='date-desc') return new Date(b.date)-new Date(a.date);
+      if(sort==='date-asc') return new Date(a.date)-new Date(b.date);
+      if(sort==='amount-desc') return b.amount-a.amount;
+      if(sort==='amount-asc') return a.amount-b.amount;
+    });
+    rows.slice(0,200).forEach(r=>{
+      const tr = document.createElement('tr'); tr.className='border-t';
+      tr.innerHTML = `
+        <td>${r.date}</td>
+        <td>
+          <span class="chip ${r.type==='income'?'income':'expense'}">${r.type==='income'?'+':''}${fmt(r.amount)}</span>
+        </td>
+        <td>${r.account}</td>
+        <td>${r.category}</td>
+        <td>${r.note||''}</td>
+        <td class="text-right">
+          <button class="pill" data-edit="${r.id}">Edit</button>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+    // edit handlers
+    $$('[data-edit]').forEach(btn=>btn.addEventListener('click', ()=>openTxnDialog(rows.find(x=>x.id===btn.dataset.edit))));
+  }
+  $('#txnSort').addEventListener('change', renderTxnTable);
+
+  function renderGoals(){
+    const wrap = $('#goalsWrap'); wrap.innerHTML='';
+    goals.forEach(g=>{
+      const pct = Math.min(100, Math.round((g.saved/g.target)*100));
+      const div = document.createElement('div');
+      div.className='p-3 rounded-xl border border-slate-100';
+      div.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="font-semibold">${g.name}</div>
+          <div class="text-slate-600">${fmt(g.saved)} / ${fmt(g.target)}</div>
+        </div>
+        <div class="mt-2 progress"><span style="width:${pct}%"></span></div>
+        <div class="flex items-center justify-between mt-1 text-sm text-slate-500">
+          <div>${pct}%</div>
+          <div class="flex gap-2">
+            <button class="pill" data-goal-edit="${g.id}">Edit</button>
+            <button class="chip expense" data-goal-del="${g.id}">Delete</button>
+          </div>
+        </div>`;
+      wrap.appendChild(div);
+    });
+    $$('[data-goal-edit]').forEach(b=>b.addEventListener('click', ()=>{
+      const g = goals.find(x=>x.id===b.dataset.goalEdit);
+      openGoalDialog(g);
+    }));
+    $$('[data-goal-del]').forEach(b=>b.addEventListener('click', ()=>{
+      goals = goals.filter(x=>x.id!==b.dataset.goalDel);
+      store.set('goals', goals);
+      renderGoals();
+    }));
+  }
+
+  function renderAll(){
+    renderKPIs();
+    renderFlowChart();
+    renderBudget();
+    renderTxnTable();
+    renderGoals();
+  }
+
+  // ---------- Transaction dialog ----------
+  const txnDialog = $('#txnDialog');
+  const typeButtons = $$('.typeBtn');
+  let currentType = 'expense';
+  let editingId = null;
+
+  typeButtons.forEach(btn => btn.addEventListener('click', ()=>{
+    currentType = btn.dataset.type;
+    typeButtons.forEach(b=>b.classList.remove('sidebar-link','active'));
+    btn.classList.add('sidebar-link','active');
+  }));
+
+  function openTxnDialog(row){
+    txnDialog.showModal();
+    if(row){
+      editingId = row.id;
+      currentType = row.type;
+      $$('#txnDialog .typeBtn').forEach(b=>{
+        b.classList.toggle('sidebar-link', b.dataset.type===currentType);
+        b.classList.toggle('active', b.dataset.type===currentType);
+      });
+      $('#fDate').value = row.date;
+      $('#fAmount').value = Math.abs(row.amount);
+      $('#fAccount').value = row.account;
+      $('#fCategory').value = row.category;
+      $('#fNote').value = row.note||'';
+      $('#deleteTxnBtn').classList.remove('hidden');
+    } else {
+      editingId = null;
+      currentType = 'expense';
+      $$('#txnDialog .typeBtn').forEach(b=>{
+        b.classList.toggle('sidebar-link', b.dataset.type==='expense');
+        b.classList.toggle('active', b.dataset.type==='expense');
+      });
+      $('#fDate').value = today();
+      $('#fAmount').value = '';
+      $('#fAccount').value = 'SBI';
+      $('#fCategory').value = 'Food & Groceries';
+      $('#fNote').value = '';
+      $('#deleteTxnBtn').classList.add('hidden');
+    }
+  }
+
+  $('#addTxnBtn').addEventListener('click', ()=>openTxnDialog());
+
+  $('#saveTxnBtn').addEventListener('click', ()=>{
+    const data = {
+      id: editingId || crypto.randomUUID(),
+      type: currentType,
+      date: $('#fDate').value,
+      amount: (currentType==='income' ? +$('#fAmount').value : -Math.abs($('#fAmount').value)),
+      account: $('#fAccount').value,
+      category: $('#fCategory').value,
+      note: $('#fNote').value
+    };
+    if(!data.date || !data.amount){ alert('Please fill date and amount'); return; }
+    if(editingId){
+      txns = txns.map(t => t.id===editingId ? data : t);
+    } else {
+      txns.push(data);
+    }
+    store.set('txns', txns);
+    txnDialog.close();
+    renderAll();
+  });
+
+  $('#deleteTxnBtn').addEventListener('click', ()=>{
+    if(!editingId) return;
+    txns = txns.filter(t=>t.id!==editingId);
+    store.set('txns', txns);
+    txnDialog.close();
+    renderAll();
+  });
+
+  // ---------- Budget dialog ----------
+  const budgetDialog = $('#budgetDialog');
+  $('#manageBudgetBtn').addEventListener('click', ()=>{
+    const wrap = $('#budgetForm'); wrap.innerHTML='';
+    Object.keys(budget).forEach(key=>{
+      const row = document.createElement('div'); row.className='grid grid-cols-2 gap-2 items-center';
+      row.innerHTML = `<div class="text-slate-600">${key}</div>
+        <input class="input" data-bkey="${key}" type="number" step="0.01" value="${budget[key]}">`;
+      wrap.appendChild(row);
+    });
+    budgetDialog.showModal();
+  });
+  $('#saveBudgetBtn').addEventListener('click', ()=>{
+    $$('[data-bkey]').forEach(inp=>{
+      budget[inp.dataset.bkey] = Number(inp.value)||0;
+    });
+    store.set('budget', budget);
+    budgetDialog.close();
+    renderBudget();
+  });
+
+  // ---------- Goals dialog ----------
+  const goalDialog = $('#goalDialog');
+  let editingGoalId = null;
+  $('#addGoalBtn').addEventListener('click', ()=>openGoalDialog());
+  function openGoalDialog(goal){
+    goalDialog.showModal();
+    if(goal){
+      editingGoalId = goal.id;
+      $('#gName').value = goal.name;
+      $('#gTarget').value = goal.target;
+      $('#gSaved').value = goal.saved;
+    } else {
+      editingGoalId = null;
+      $('#gName').value = '';
+      $('#gTarget').value = '';
+      $('#gSaved').value = '';
+    }
+  }
+  $('#saveGoalBtn').addEventListener('click', ()=>{
+    const g = {
+      id: editingGoalId || crypto.randomUUID(),
+      name: $('#gName').value || 'Goal',
+      target: Number($('#gTarget').value)||0,
+      saved: Number($('#gSaved').value)||0
+    };
+    if(editingGoalId){
+      goals = goals.map(x=>x.id===editingGoalId?g:x);
+    } else {
+      goals.push(g);
+    }
+    store.set('goals', goals);
+    goalDialog.close();
+    renderGoals();
+  });
+
+  // ---------- Export CSV ----------
+  $('#exportBtn').addEventListener('click', ()=>{
+    const rows = filterTxns();
+    const header = ['date','type','amount','account','category','note'];
+    const csv = [header.join(',')].concat(rows.map(r=>[
+      r.date, r.type, r.amount, r.account, `"${r.category}"`, `"${(r.note||'').replace(/"/g,'""')}"`].join(',')
+    )).join('\n');
+    const blob = new Blob([csv],{type:'text/csv'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'transactions.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ---------- Misc ----------
+  $('#logoutBtn').addEventListener('click', ()=>alert('This is a demo UI 🙂'));
+  window.addEventListener('keydown', e=>{ if(e.key==='Escape'){ txnDialog.close(); budgetDialog.close(); goalDialog.close(); }});
+
+  // Initial render
+  renderAll();
+  </script>
+</body>
+</html>
